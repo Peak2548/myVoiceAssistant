@@ -55,7 +55,7 @@ DEFAULTS = {
     "speak_replies": True,
     "tts_engine": "auto",         # auto | local | edge
     "voice_th": "th-TH-PremwadeeNeural",
-    "voice_en": "en-US-AvaMultilingualNeural",
+    "voice_en": "en-US-MichelleNeural",
     "tts_rate": 0,                # percent, -50..100
     "tts_volume": 100,            # percent, 0..100
     # System

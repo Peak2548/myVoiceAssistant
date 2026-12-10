@@ -417,9 +417,15 @@ class SettingsDialog(QDialog):
             self.engine.addItem(label, key)
         self.engine.setCurrentIndex(max(0, self.engine.findData(s["tts_engine"])))
         self.voice_th = self._voice_combo(s["voice_th"], ["th-TH-PremwadeeNeural", "th-TH-NiwatNeural"])
-        self.voice_en = self._voice_combo(s["voice_en"], ["en-US-AvaMultilingualNeural",
-                                                          "en-US-JennyNeural", "en-US-GuyNeural",
-                                                          "en-US-AriaNeural", "en-GB-SoniaNeural"])
+        self.voice_en = self._voice_combo(s["voice_en"], ["en-US-MichelleNeural",
+                                                          "en-US-EmmaMultilingualNeural",
+                                                          "en-US-JennyNeural", "en-US-AriaNeural",
+                                                          "en-US-AndrewMultilingualNeural",
+                                                          "en-GB-SoniaNeural", "en-US-GuyNeural"])
+        self.voice_en.setToolTip("Free Microsoft neural voices (edge-tts).\n"
+                                 "Michelle: natural & conversational · Emma: warm · Jenny/Aria: clear\n"
+                                 "Andrew: male · Sonia: British accent.\n"
+                                 "Audition one: pick it, click the box, then Test voice.")
         self.rate = NoWheelSpinBox(); self.rate.setRange(-50, 100); self.rate.setSuffix(" %"); self.rate.setValue(s["tts_rate"])
         self.volume = NoWheelSpinBox(); self.volume.setRange(0, 100); self.volume.setSuffix(" %"); self.volume.setValue(s["tts_volume"])
         test = QPushButton("Test voice"); test.clicked.connect(self._test_voice)
