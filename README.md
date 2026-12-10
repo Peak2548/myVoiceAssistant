@@ -1,103 +1,124 @@
-# AI Voice Assistant (GUI + System Tray)
+# 🎙️ AI Voice Assistant
 
-A Windows voice assistant that lives in the system tray. Hold a hotkey, speak,
-release — it transcribes with a local CPU-only speech engine (faster-whisper),
-asks Gemini and answers out loud. Speech recognition never touches your GPU or
-the internet, so VRAM stays free for gaming.
+A Windows voice assistant that lives in your system tray. **Hold a hotkey, speak,
+release** — it transcribes your voice with a fully local engine (no cloud STT),
+asks Gemini, and answers out loud in Thai or English. Speech recognition never
+touches your GPU, so your VRAM stays free for gaming.
 
-## Setup
+- 🇹🇭 Thai + 🇬🇧 English only — auto-detected while you talk
+- 🔒 Speech-to-text runs 100% offline on your CPU (faster-whisper)
+- 🎮 CPU-only, low priority — games keep full performance
+- ⚡ Push-to-talk: the mic is never recorded unless you hold the hotkey
+
+---
+
+## Quick start (run from source)
+
+1. Install [Python 3.10+](https://www.python.org/downloads/) (tick *"Add to PATH"*).
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Double-click **`VoiceAssistant.pyw`** (no console window) — or run `python gui_app.py`.
+4. First launch opens Settings: paste your free **Gemini API key**
+   ([aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)),
+   pick a Whisper model, and it downloads once (~480 MB for `small`).
+
+After that the app starts minimized to the tray. Settings live in
+`%APPDATA%\VoiceAssistant\settings.json`, logs in `%APPDATA%\VoiceAssistant\app.log`.
+
+## Build a standalone .exe (optional)
+
+If you want an app that runs without Python or a terminal:
 
 ```bash
-pip install -r requirements.txt
+pip install pyinstaller
+pyinstaller VoiceAssistant.spec --noconfirm
 ```
 
-Run it:
+Result: **`dist\VoiceAssistant\`** — double-click `VoiceAssistant.exe` inside.
+Keep the whole folder together (the exe needs its `_internal` folder).
 
-- Double-click **`VoiceAssistant.pyw`** (no console window), or `python gui_app.py`
-- On first launch a settings window opens — paste your **Gemini** API key
-  (https://aistudio.google.com/app/apikey). It is only used for the LLM replies.
+---
 
-Everything is configured from the UI (⚙ button or tray → Settings). Settings are saved in
-`%APPDATA%\VoiceAssistant\settings.json`; logs go to `%APPDATA%\VoiceAssistant\app.log`.
+## Using it day-to-day
 
-## How it works
+| Action | How |
+|---|---|
+| Talk to the assistant | **Hold** `Ctrl+Alt+Space` anywhere → speak → release |
+| Interrupt it mid-sentence | Press the hotkey again while it's talking |
+| Change the hotkey | Settings (⚙ or tray right-click) → General |
+| Quit for good | Tray icon right-click → **✕ Exit** |
 
-**Push-to-talk only.** Hold the hotkey (default `Ctrl+Alt+Space`) anywhere in Windows,
-speak into the mic, release — the recording is transcribed and sent to Gemini. The mic
-is otherwise silent: nothing is recorded or sent until you press the hotkey.
-Pressing the hotkey while the assistant is talking interrupts it.
+Closing the window only *hides* it — the assistant keeps running from the tray.
 
-## Tray icon
+**Tray icon colors:** 🟢 ready · 🟠 listening/thinking · 🔵 speaking · ⚪ paused · 🔴 problem.
 
-Colour shows state: 🟢 listening · 🟠 hearing/thinking · 🔵 speaking · ⚪ paused · 🔴 problem.
-Click to show/hide the window; right-click for Pause mic, Stop speaking, Settings
-and **✕ Exit**. Closing the window only hides it — the assistant keeps running.
+## Settings at a glance
 
-## Settings
+| Tab | What's in it |
+|---|---|
+| **General** | Push-to-talk hotkey, start with Windows, start minimized, notifications |
+| **Microphone** | Device picker, restart mic, live level meter, **noise filter slider** |
+| **Voice** | TTS engine, Thai/English voices, speed & volume, test button |
+| **AI** | Gemini key, speech language (auto / Thai / English), model + threads, memory length, persona |
+| **Models** | Model manager: see sizes, download/delete models, choose the download folder |
+| **Apps** | Your own "open …" shortcuts (apps, files, URLs) — say *"open Discord"* |
 
-- **General** – push-to-talk hotkey, start with Windows, start minimized, notifications
-- **Microphone** – device picker, restart microphone, live level meter, noise filter slider
-- **Voice** – engine, Thai/English voices, speed, volume, test button
-- **AI** – Gemini API key, speech language, local model settings, memory length,
-  editable persona/instructions
-- **Models** – see/delete downloaded Whisper models with their sizes, download new
-  ones in the background, and choose which folder models are stored in
-- **Apps** – add your own "open <name>" shortcuts (apps, files, URLs)
+---
 
-## Speech recognition (local only)
+## Speech recognition — local & offline
 
-Speech-to-text runs entirely on your CPU with faster-whisper — no cloud STT,
-no API calls, works offline. Only Thai and English are supported; leave *Speech
-language* empty to auto-detect between them, or set it to `th` if Thai keeps
-getting misheard.
+Whisper runs on your **CPU only** (int8, never the GPU), at *Below normal* process
+priority so games are unaffected. The CPU is only busy during a transcription and
+the model unloads itself after idle time (default 10 min) to free RAM.
 
-- **CPU only, never the GPU.** Runs int8 with 8 threads by default and drops the
-  process to *Below normal* priority so games keep full performance. CPU is only
-  busy during a transcription, never in the background.
-- **First run downloads the model** (~480 MB for `small`, ~1.6 GB for
-  `large-v3-turbo`) into `%APPDATA%\VoiceAssistant\models`. Use the *Download /
-  test model* button in Settings → AI to download and smoke-test it without
-  leaving the app.
-- **RAM:** roughly 0.5 GB (`small`) to ~2–3 GB (`large-v3-turbo`) while loaded;
-  after *Unload when idle* minutes of no use (default 10, `Never` = keep loaded)
-  the model is released automatically.
-- Model choice: `small` (default) loads fast and handles Thai & English well;
-  `medium`/`large-v3-turbo` are more accurate but slower and heavier.
-- **Model manager** (Settings → Models): lists every downloaded model with its size,
-  deletes models you no longer need, downloads new ones in the background, and lets
-  you pick a different download folder (e.g. another drive). Changing the folder means
-  the selected model is downloaded again there — models already in the old folder stay
-  put until you move or delete them.
+| Model | Download | RAM while loaded | Speed | Accuracy |
+|---|---|---|---|---|
+| `base` | ~145 MB | ~0.5 GB | fastest | okay for English, weak Thai |
+| `small` *(default)* | ~480 MB | ~0.7 GB | fast | good Thai & English |
+| `medium` | ~1.5 GB | ~2 GB | slower | very good |
+| `large-v3-turbo` | ~1.6 GB | ~2–3 GB | slowest | **best — recommended for Thai** |
 
-Benchmark it yourself: `python bench_stt.py sample.wav` (or no argument = record ~5 s from
-the mic). Prints model load time, transcription time and real-time factor.
+Manage everything in **Settings → Models**: view sizes, delete what you don't use,
+download new models in the background, or move the download folder to another drive.
 
-## Microphone handling
+> 💡 Thai matters most? Use `large-v3-turbo`. Too slow while gaming? Drop back to
+> `small` — English stays good, Thai gets a bit looser.
 
-If the mic is unplugged, disabled, or Windows switches the device, the app shows a
-problem state and keeps retrying every 2 s, rescanning devices, until it's back.
-"Restart microphone" in Settings forces a rescan. The **Noise filter** slider
-(Settings → Microphone) gates out background noise while you talk — higher
-filters more aggressively; `0` turns it off.
+## Text-to-speech
 
-## Tips
+- **English** speaks with your installed Windows voices instantly (offline).
+- **Thai** uses Microsoft's online neural voice (Premwadee/Niwat) — it needs internet
+  and the service is occasionally flaky; the app retries automatically.
+- ⭐ **Recommended:** install the offline Thai voice **Microsoft Thonburi**
+  (Windows Settings → *Time & language* → *Speech* → *Add voices*). The app then
+  falls back to it automatically whenever the online voice fails — Thai TTS works
+  even offline.
 
-- Thai not recognised well? Set *Speech language* (Settings → AI) to `th`, or try
-  a bigger model (`medium`).
-- Keyboard/fan noise getting through? Raise the *Noise filter* slider.
-- Volume control: `pip install pycaw` (included in requirements) for exact levels.
-- The old terminal version still works: `python main.py`.
+---
 
-## Files
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| Thai not recognised well | Settings → AI → set *Local model* to `large-v3-turbo`, or force *Speech language* = Thai |
+| Transcription feels slow | Use a smaller model, or lower *CPU threads*; close heavy games/apps first |
+| No Thai voice output | Check internet (Thai TTS is online); install Thonburi for an offline fallback; retry — the service recovers on its own |
+| Mic not picked up | Settings → Microphone → *Restart microphone*; check Windows mic privacy settings |
+| Background noise triggers it | Raise the *Noise filter* slider (Settings → Microphone) |
+| Model download fails | Check free disk space and internet; retry from Settings → Models |
+
+## For developers
 
 ```
-VoiceAssistant.pyw  gui_app.py   # entry point, window, tray, settings
-worker.py           # pipeline: hotkey → STT → Gemini → TTS
-listener.py         # push-to-talk mic capture + noise gate
-hotkey.py           # global hold-to-talk hotkey
+VoiceAssistant.pyw  gui_app.py   entry point, window, tray, settings dialog
+worker.py           pipeline: hotkey → STT → Gemini → TTS
+listener.py         push-to-talk mic capture + noise gate
+hotkey.py           global hold-to-talk hotkey
 stt.py stt_local.py llm.py tts.py tools.py config.py autostart.py
-bench_stt.py        # local STT benchmark (load time, RTF)
-main.py             # legacy terminal version
+bench_stt.py        STT benchmark: python bench_stt.py [sample.wav]  (no arg = record ~5 s)
+main.py             legacy terminal version (python main.py)
 ```
 
-API keys are stored in plain text in settings.json (per-user AppData folder).
+API keys are stored in plain text in your per-user AppData folder.
