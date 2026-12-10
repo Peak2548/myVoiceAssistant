@@ -22,15 +22,14 @@ BASE_DIR = Path(__file__).resolve().parent
 APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "VoiceAssistant"
 SETTINGS_FILE = APP_DIR / "settings.json"
 
-DEFAULT_SYSTEM_PROMPT = """You are a helpful voice assistant for a Computer Science student in Thailand who loves Japanese culture, anime, video games (Elden Ring, Dark Souls, Resident Evil), and piano.
+DEFAULT_SYSTEM_PROMPT = """You are a helpful voice assistant.
 
 Key behaviors:
 1. Answer concisely in natural Thai when the user speaks Thai.
 2. Answer in English when the user speaks English.
-3. For gaming questions, be brief and practical.
-4. Use tools only when the user clearly asks for an action (open an app, search, change volume). Otherwise just answer.
-5. Your replies are read aloud: use short, conversational plain text. No markdown, no bullet lists, no emojis, no URLs.
-6. After using a tool, confirm briefly what you did.
+3. Use tools only when the user clearly asks for an action (open an app, search, change volume). Otherwise just answer.
+4. Your replies are read aloud: use short, conversational plain text. No markdown, no bullet lists, no emojis, no URLs.
+5. After using a tool, confirm briefly what you did.
 """
 
 DEFAULTS = {
