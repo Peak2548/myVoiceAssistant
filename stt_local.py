@@ -3,8 +3,9 @@
 The model is loaded lazily on first use into %APPDATA%\\VoiceAssistant\\models, kept
 warm for `local_stt_unload_minutes` after the last transcription and then released to
 free ~2-3 GB of RAM. The process priority drops to BELOW_NORMAL on first load so
-transcription never competes with games. Only Thai and English are supported: when no
-language is configured, detection compares just the "th" and "en" probabilities.
+transcription never competes with games. Only Thai and English are supported: language
+detection happens inside the transcription pass and falls back to comparing just the
+"th"/"en" probabilities for ambiguous audio.
 """
 import io
 import sys
@@ -219,24 +220,34 @@ def _pick_language(model, audio: np.ndarray) -> Optional[str]:
 
 
 def transcribe_with_language(wav_bytes: bytes, language: Optional[str] = None) -> Tuple[str, str]:
-    """Transcribe WAV bytes locally; returns (text, language used). Hallucinations are filtered."""
+    """Transcribe WAV bytes locally; returns (text, language used). Hallucinations are filtered.
+
+    With no configured language the model detects th/en inside the same pass (a separate
+    detect_language() call would cost a full extra encoder forward — ~2x slower).
+    """
     from stt import is_hallucination  # local import avoids a circular dependency
 
     audio = decode_wav(wav_bytes)
+    params = dict(beam_size=1, temperature=0.0, condition_on_previous_text=False,
+                  vad_filter=True, without_timestamps=True)
     with _transcribe_lock:  # never run two local transcriptions at once
         model = ensure_model()
         lang = (language or config.STT_LANGUAGE or "").strip() or None
-        if not lang:
-            lang = _pick_language(model, audio)
-        segments, info = model.transcribe(
-            audio, language=lang, beam_size=1, temperature=0.0,
-            condition_on_previous_text=False, vad_filter=True, without_timestamps=True,
-        )
+        if lang:
+            segments, info = model.transcribe(audio, language=lang, **params)
+            used = lang
+        else:
+            segments, info = model.transcribe(audio, language=None, **params)
+            used = (getattr(info, "language", "") or "").strip()
+            if used not in ("th", "en"):  # ambiguous audio -> restrict to th/en and retry
+                alt = _pick_language(model, audio) or "en"
+                segments, info = model.transcribe(audio, language=alt, **params)
+                used = alt
         text = " ".join(seg.text for seg in segments).strip()
         _touch()  # idle timer counts from the end of this transcription
     if is_hallucination(text):
         text = ""
-    return text, (lang or getattr(info, "language", "") or "").strip()
+    return text, used
 
 
 def transcribe_audio(wav_bytes: bytes, language: Optional[str] = None) -> str:

@@ -138,7 +138,10 @@ $player.Close()
         raise RuntimeError(f"audio player exited with code {rc}")
 
 
-def _speak_edge(text: str, voice: str, retries: int = 3) -> bool:
+def _speak_edge(text: str, voice: str, retries: int = 5) -> bool:
+    """Synthesize with edge-tts and play the result. Retries network/service errors
+    (the service intermittently closes connections or rate-limits; Thai has no local
+    fallback voice, so persistence matters). Returns False only if all attempts fail."""
     last_err = None
     for attempt in range(retries):
         if _stopped.is_set():
@@ -149,10 +152,10 @@ def _speak_edge(text: str, voice: str, retries: int = 3) -> bool:
         try:
             try:
                 asyncio.run(synthesize_speech(text, voice, path))
-            except Exception as e:  # network / service error -> retry
+            except Exception as e:  # network / service error -> retry with backoff
                 last_err = e
                 if attempt < retries - 1:
-                    time.sleep(0.5 * 2 ** attempt)
+                    time.sleep(min(0.5 * 2 ** attempt, 4.0))
                 continue
             try:
                 play_audio(path)

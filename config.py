@@ -6,7 +6,17 @@ the other modules. Keys in a .env file are still used as a fallback.
 """
 import json
 import os
+import sys
 from pathlib import Path
+
+# Keep console output crash-free: Windows cp1252 consoles raise UnicodeEncodeError
+# on emoji/Thai prints, which would kill worker threads mid-speech.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        if _stream is not None:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 BASE_DIR = Path(__file__).resolve().parent
 APP_DIR = Path(os.environ.get("APPDATA", str(Path.home()))) / "VoiceAssistant"
