@@ -201,19 +201,16 @@ $synth.Speak($text)
 # ---------------------------------------------------------------- public API
 
 def _speak(text: str, voice: str = None) -> bool:
+    """Route to TTS engines. 'local' prefers the Windows voice; 'auto'/'edge'
+    prefer neural edge-tts voices and fall back to the local voice on failure."""
     lang = detect_language(text)
     engine = config.TTS_ENGINE
-    tried_local = False
-
-    if engine == "local" or (engine == "auto" and lang != "th"):
-        tried_local = True
-        if speak_local(text, lang):
-            return True
+    if engine == "local":
+        return speak_local(text, lang) or _speak_edge(
+            text, voice or config.VOICES.get(lang) or DEFAULT_VOICE)
     if _speak_edge(text, voice or config.VOICES.get(lang) or DEFAULT_VOICE):
         return True
-    if not tried_local:
-        return speak_local(text, lang)
-    return False
+    return speak_local(text, lang)
 
 
 def speak(text: str, voice: str = None) -> bool:

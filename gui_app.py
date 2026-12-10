@@ -411,9 +411,9 @@ class SettingsDialog(QDialog):
         v = QWidget(); f = QFormLayout(v)
         self.speak_replies = QCheckBox("Speak replies aloud"); self.speak_replies.setChecked(s["speak_replies"])
         self.engine = NoWheelComboBox()
-        for key, label in (("auto", "Auto (Windows voice for English, edge-tts for Thai)"),
-                           ("edge", "edge-tts (online neural voices)"),
-                           ("local", "Windows local voices (offline)")):
+        for key, label in (("auto", "Auto (neural voices, offline fallback)"),
+                           ("edge", "edge-tts only (online neural voices)"),
+                           ("local", "Windows local voices only (offline)")):
             self.engine.addItem(label, key)
         self.engine.setCurrentIndex(max(0, self.engine.findData(s["tts_engine"])))
         self.voice_th = self._voice_combo(s["voice_th"], ["th-TH-PremwadeeNeural", "th-TH-NiwatNeural"])
