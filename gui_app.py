@@ -379,7 +379,7 @@ class SettingsDialog(QDialog):
         self.noise.valueChanged.connect(lambda v: self.noise_val.setText("Off" if v == 0 else str(v)))
         noise_row = QHBoxLayout(); noise_row.addWidget(self.noise, 1); noise_row.addWidget(self.noise_val)
         f.addRow("Noise filter", noise_row)
-        f.addRow("", QLabel("Recording starts when you press the hotkey and ends when you release it."))
+        f.addRow("", QLabel("The mic stays off until you press the hotkey; recording ends when you release it."))
         self.tabs.addTab(m, "Microphone")
 
         # ---- Voice

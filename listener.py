@@ -1,12 +1,12 @@
-"""Push-to-talk microphone listener.
+"""Push-to-talk microphone capture.
 
-Runs in its own thread, survives unplugged/replugged devices, and hands finished
-utterances (WAV bytes) to a callback when the recording is stopped.
+The mic stream stays fully CLOSED until the hotkey is pressed — audio only flows
+while recording, so nothing listens in the background and idle CPU use is ~0.
+Finished utterances (WAV bytes) are handed to a callback when recording stops.
 """
 import io
 import queue
 import threading
-import time
 import wave
 from typing import Callable, List
 
@@ -47,7 +47,7 @@ def _rms(x: np.ndarray) -> float:
 class MicListener(threading.Thread):
     """Callbacks (called from the listener thread):
         on_utterance(wav_bytes)
-        on_level(level 0..1)
+        on_level(level 0..1)          — only while recording
         on_event(kind, detail)  kinds: device, error, speech_end, info
     """
 
@@ -57,10 +57,11 @@ class MicListener(threading.Thread):
         self.paused = False
         self._quit = threading.Event()
         self._reload = threading.Event()
+        self._record = threading.Event()   # set while the hotkey is held
         self._lock = threading.Lock()
         self._manual = False
         self._manual_blocks: list = []
-        self._opened_before = False
+        self._reported = False
         self._last_error = None
         self._n = 0
         self._floor = 0.0   # adaptive noise floor for the mic noise gate
@@ -68,9 +69,10 @@ class MicListener(threading.Thread):
     # ------------------------------------------------------------ control
     def stop(self) -> None:
         self._quit.set()
+        self._record.set()   # wake the idle wait so the thread can exit
 
     def reload(self) -> None:
-        """Re-open the microphone (new device / settings)."""
+        """Re-scan devices and report the new default (mic reopens on next press)."""
         self._reload.set()
 
     def begin_manual(self) -> bool:
@@ -80,6 +82,7 @@ class MicListener(threading.Thread):
             self._manual = True
             self._manual_blocks = []
             self._floor = 0.0   # re-learn the noise floor for each utterance
+        self._record.set()
         return True
 
     def end_manual(self) -> None:
@@ -124,21 +127,40 @@ class MicListener(threading.Thread):
 
     def run(self) -> None:
         while not self._quit.is_set():
-            self._reload.clear()
-            try:
-                if self._opened_before:
-                    self._refresh_portaudio()
-                self._listen_once()
-                self._last_error = None
-            except Exception as e:
-                msg = str(e) or e.__class__.__name__
-                if msg != self._last_error:
-                    self._last_error = msg
-                    self.on_event("error", msg)
-                self._quit.wait(2.0)   # retry until the mic comes back
-            self._opened_before = True
+            if self._reload.is_set():
+                self._refresh_portaudio()
+                self._reload.clear()
+                self._reported = False
+            if not self._reported:
+                self._report_device()
+                self._reported = True
+            # idle here with the mic CLOSED; wake instantly on a hotkey press
+            self._record.wait(timeout=0.5)
+            self._record.clear()
+            if self._quit.is_set():
+                break
+            with self._lock:
+                active = self._manual and not self.paused
+            if active:
+                self._capture_once()
 
-    def _listen_once(self) -> None:
+    def _report_device(self) -> None:
+        """Report the active mic by querying only — never opens the stream."""
+        try:
+            idx = self._resolve_device()
+            if idx is None:
+                idx = sd.default.device[0]
+            name = sd.query_devices(idx)["name"]
+            self._last_error = None
+            self.on_event("device", name)
+        except Exception as e:
+            msg = str(e) or "No microphone found"
+            if msg != self._last_error:
+                self._last_error = msg
+                self.on_event("error", msg)
+
+    def _capture_once(self) -> None:
+        """Open the mic, collect blocks while the hotkey is held, then close it."""
         sr = config.SAMPLE_RATE
         q: "queue.Queue[np.ndarray]" = queue.Queue(maxsize=300)
 
@@ -149,26 +171,24 @@ class MicListener(threading.Thread):
                 pass
 
         device = self._resolve_device()
-        with sd.InputStream(samplerate=sr, channels=1, dtype="int16",
-                            blocksize=int(sr * BLOCK_MS / 1000),
-                            device=device, callback=callback):
-            try:
-                idx = device if device is not None else sd.default.device[0]
-                name = sd.query_devices(idx)["name"]
-            except Exception:
-                name = "default microphone"
-            self.on_event("device", name)
-
-            last_data = time.monotonic()
-            while not self._quit.is_set() and not self._reload.is_set():
-                try:
-                    block = q.get(timeout=0.5)
-                except queue.Empty:
-                    if time.monotonic() - last_data > 3.0:
-                        raise RuntimeError("No audio from the microphone (unplugged?)")
-                    continue
-                last_data = time.monotonic()
-                self._process(block)
+        try:
+            with sd.InputStream(samplerate=sr, channels=1, dtype="int16",
+                                blocksize=int(sr * BLOCK_MS / 1000),
+                                device=device, callback=callback):
+                while not self._quit.is_set() and not self._reload.is_set():
+                    with self._lock:
+                        if not (self._manual and not self.paused):
+                            break
+                    try:
+                        block = q.get(timeout=0.2)
+                    except queue.Empty:
+                        continue
+                    self._process(block)
+        except Exception as e:
+            msg = str(e) or e.__class__.__name__
+            if msg != self._last_error:
+                self._last_error = msg
+                self.on_event("error", msg)
 
     def _gate(self, x: np.ndarray, rms: float) -> np.ndarray:
         """Zero blocks below an adaptive noise threshold (mic_noise_filter 1-10)."""
@@ -188,8 +208,6 @@ class MicListener(threading.Thread):
         if self._n % 2 == 0:
             self.on_level(min(1.0, (rms / 3000.0) ** 0.5))
 
-        if self.paused:
-            return
         with self._lock:
             if not self._manual:
                 return
