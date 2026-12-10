@@ -210,9 +210,20 @@ class MainWindow(QMainWindow):
             head.addWidget(b)
         root.addLayout(head)
 
+        hint_row = QHBoxLayout()
         self.hint = QLabel("")
         self.hint.setStyleSheet("color: #9ca3af;")
-        root.addWidget(self.hint)
+        hint_row.addWidget(self.hint, 1)
+        self.engine_swap = NoWheelComboBox()
+        self.engine_swap.addItem("STT: Auto", "auto")
+        self.engine_swap.addItem("STT: Cloud", "cloud")
+        self.engine_swap.addItem("STT: Local", "local")
+        self.engine_swap.setCurrentIndex(max(0, self.engine_swap.findData(config.settings.get("stt_engine", "auto"))))
+        self.engine_swap.setToolTip("Quick speech-recognition switch.\n"
+                                    "Auto: cloud first, local fallback.\nCloud needs a Groq key (Settings → AI).")
+        self.engine_swap.currentIndexChanged.connect(self._swap_stt_engine)
+        hint_row.addWidget(self.engine_swap)
+        root.addLayout(hint_row)
 
         self.meter = QProgressBar()
         self.meter.setRange(0, 100)
@@ -271,6 +282,20 @@ class MainWindow(QMainWindow):
 
     def refresh_hint(self) -> None:
         self.hint.setText(self.worker.hint())
+        # keep the quick-swap combo in sync if settings changed elsewhere
+        idx = self.engine_swap.findData(config.settings.get("stt_engine", "auto"))
+        if idx >= 0 and idx != self.engine_swap.currentIndex():
+            self.engine_swap.blockSignals(True)
+            self.engine_swap.setCurrentIndex(idx)
+            self.engine_swap.blockSignals(False)
+
+    def _swap_stt_engine(self, index: int) -> None:
+        """Quick-switch the speech-recognition engine from the main window."""
+        engine = self.engine_swap.itemData(index) or "auto"
+        if config.settings.get("stt_engine") == engine:
+            return
+        config.update({"stt_engine": engine})
+        self.add_message("system", f"Speech recognition: {self.engine_swap.itemText(index)}")
 
     def add_message(self, role: str, text: str) -> None:
         self.chat.append(bubble(role, text))
