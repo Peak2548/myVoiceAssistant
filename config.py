@@ -36,6 +36,8 @@ Key behaviors:
 DEFAULTS = {
     # AI
     "gemini_api_key": "",
+    "groq_api_key": "",             # cloud STT (Groq); empty = stay local
+    "stt_engine": "auto",           # auto | cloud | local — auto: Groq first, local fallback
     "local_stt_model": "small",        # small | medium | large-v3-turbo | base
     "local_stt_threads": 8,            # CPU threads for faster-whisper (1-16)
     "local_stt_unload_minutes": 10,    # free ~2-3 GB RAM after idle; 0 = never unload
@@ -78,6 +80,7 @@ MAX_TOOL_ROUNDS = 3
 
 # Synced from `settings` by _sync()
 GEMINI_API_KEY = ""
+GROQ_API_KEY = ""
 MIC_NOISE_FILTER = DEFAULTS["mic_noise_filter"]
 LOCAL_STT_MODEL = DEFAULTS["local_stt_model"]
 LOCAL_STT_THREADS = DEFAULTS["local_stt_threads"]
@@ -86,6 +89,7 @@ LOCAL_STT_COMPUTE_TYPE = DEFAULTS["local_stt_compute_type"]
 LOCAL_STT_MODELS_DIR = ""
 LLM_MODEL = DEFAULTS["llm_model"]
 STT_LANGUAGE = None
+STT_ENGINE = "auto"
 TTS_ENGINE = "auto"
 TTS_RATE = 0
 TTS_VOLUME = 100
@@ -113,6 +117,8 @@ def _load_dotenv() -> None:
 def _sync() -> None:
     g, s = globals(), settings
     g["GEMINI_API_KEY"] = s["gemini_api_key"].strip()
+    g["GROQ_API_KEY"] = s["groq_api_key"].strip()
+    g["STT_ENGINE"] = s["stt_engine"] if s["stt_engine"] in ("cloud", "local") else "auto"
     g["MIC_NOISE_FILTER"] = max(0, min(10, int(s["mic_noise_filter"])))
     g["LOCAL_STT_MODEL"] = s["local_stt_model"].strip() or DEFAULTS["local_stt_model"]
     g["LOCAL_STT_THREADS"] = max(1, min(16, int(s["local_stt_threads"])))
@@ -141,7 +147,7 @@ def load() -> None:
     settings.clear()
     settings.update(DEFAULTS)
     update({k: v for k, v in data.items() if k in DEFAULTS}, save=False)
-    for key, env in (("gemini_api_key", "GEMINI_API_KEY"),):
+    for key, env in (("gemini_api_key", "GEMINI_API_KEY"), ("groq_api_key", "GROQ_API_KEY")):
         if not settings[key] and os.getenv(env):
             settings[key] = os.environ[env].strip()
     _sync()

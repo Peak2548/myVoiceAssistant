@@ -410,9 +410,20 @@ class SettingsDialog(QDialog):
         # ---- AI
         a = QWidget(); f = QFormLayout(a)
         self.gem_key = QLineEdit(s["gemini_api_key"]); self.gem_key.setEchoMode(QLineEdit.Password)
+        self.groq_key = QLineEdit(s["groq_api_key"]); self.groq_key.setEchoMode(QLineEdit.Password)
+        self.groq_key.setToolTip("Free key at console.groq.com — used only for cloud speech-to-text.\n"
+                                 "Leave empty to stay fully local/offline.")
+        self.stt_engine = NoWheelComboBox()
+        self.stt_engine.addItem("Auto (cloud first, local fallback)", "auto")
+        self.stt_engine.addItem("Cloud only (Groq)", "cloud")
+        self.stt_engine.addItem("Local only (offline)", "local")
+        self.stt_engine.setCurrentIndex(max(0, self.stt_engine.findData(s["stt_engine"])))
+        self.stt_engine.setToolTip("Auto: tries Groq cloud STT first; on any error it uses the local\n"
+                                   "model for that request and pauses cloud for 60 s. Without a Groq\n"
+                                   "key, Auto behaves like Local only.")
         show = QCheckBox("Show keys")
-        show.toggled.connect(lambda on: self.gem_key.setEchoMode(
-            QLineEdit.Normal if on else QLineEdit.Password))
+        show.toggled.connect(lambda on: [w.setEchoMode(
+            QLineEdit.Normal if on else QLineEdit.Password) for w in (self.gem_key, self.groq_key)])
         self.stt_lang = NoWheelComboBox(); self.stt_lang.setEditable(True)
         self.stt_lang.addItems(["", "th", "en"])
         self.stt_lang.setCurrentText(s["stt_language"])
@@ -433,7 +444,9 @@ class SettingsDialog(QDialog):
         reset = QPushButton("Reset persona to default")
         reset.clicked.connect(lambda: self.prompt.setPlainText(config.DEFAULT_SYSTEM_PROMPT))
         f.addRow("Gemini API key", self.gem_key)
+        f.addRow("Groq API key (cloud STT)", self.groq_key)
         f.addRow("", show)
+        f.addRow("Speech engine", self.stt_engine)
         f.addRow("Speech language", self.stt_lang)
         f.addRow("Local model", self.local_model)
         f.addRow("CPU threads", self.local_threads)
@@ -578,6 +591,8 @@ class SettingsDialog(QDialog):
             "tts_volume": self.volume.value(),
             "mic_noise_filter": self.noise.value(),
             "gemini_api_key": self.gem_key.text().strip(),
+            "groq_api_key": self.groq_key.text().strip(),
+            "stt_engine": self.stt_engine.currentData() or "auto",
             "stt_language": self.stt_lang.currentText().strip(),
             "local_stt_model": self.local_model.currentText().strip() or config.DEFAULTS["local_stt_model"],
             "local_stt_threads": self.local_threads.value(),

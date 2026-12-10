@@ -1,13 +1,13 @@
 # 🎙️ AI Voice Assistant
 
 A Windows voice assistant that lives in your system tray. **Hold a hotkey, speak,
-release** — it transcribes your voice with a fully local engine (no cloud STT),
-asks Gemini, and answers out loud in Thai or English. Speech recognition never
+release** — it transcribes your voice (cloud Groq or fully local engine), asks
+Gemini, and answers out loud in Thai or English. Local speech recognition never
 touches your GPU, so your VRAM stays free for gaming.
 
 - 🇹🇭 Thai + 🇬🇧 English only — auto-detected while you talk
-- 🔒 Speech-to-text runs 100% offline on your CPU (faster-whisper)
-- 🎮 CPU-only, low priority — games keep full performance
+- ☁️/🔒 Speech-to-text is your choice: fast cloud (Groq) or 100% offline local CPU
+- 🎮 Local mode is CPU-only, low priority — games keep full performance
 - ⚡ Push-to-talk: the mic is never recorded unless you hold the hotkey
 
 ---
@@ -61,13 +61,23 @@ Closing the window only *hides* it — the assistant keeps running from the tray
 | **General** | Push-to-talk hotkey, start with Windows, start minimized, notifications |
 | **Microphone** | Device picker, restart mic, live level meter, **noise filter slider** |
 | **Voice** | TTS engine, Thai/English voices, speed & volume, test button |
-| **AI** | Gemini key, speech language (auto / Thai / English), model + threads, memory length, persona |
+| **AI** | Gemini key, Groq key (cloud STT), speech engine (Auto/Cloud/Local), speech language, model + threads, memory length, persona |
 | **Models** | Model manager: see sizes, download/delete models, choose the download folder |
 | **Apps** | Your own "open …" shortcuts (apps, files, URLs) — say *"open Discord"* |
 
 ---
 
-## Speech recognition — local & offline
+## Speech recognition — cloud or local
+
+Pick an engine in **Settings → AI**:
+
+| Engine | How it works |
+|---|---|
+| **Auto** *(default)* | Tries Groq cloud STT first (fast); on any error it transcribes locally instead and pauses cloud for 60 s. Without a Groq key it simply uses local. |
+| **Cloud only** | Groq `whisper-large-v3-turbo` — very fast, needs internet + a free [Groq API key](https://console.groq.com). |
+| **Local only** | faster-whisper on your CPU — fully offline, no account needed. |
+
+### Local engine details
 
 Whisper runs on your **CPU only** (int8, never the GPU), at *Below normal* process
 priority so games are unaffected. The CPU is only busy during a transcription and
@@ -108,6 +118,7 @@ download new models in the background, or move the download folder to another dr
 | Mic not picked up | Settings → Microphone → *Restart microphone*; check Windows mic privacy settings |
 | Background noise triggers it | Raise the *Noise filter* slider (Settings → Microphone) |
 | Model download fails | Check free disk space and internet; retry from Settings → Models |
+| Cloud STT slow or failing | Auto mode falls back to local automatically (cloud pauses 60 s after an error); check your Groq key/quota at console.groq.com |
 
 ## For developers
 

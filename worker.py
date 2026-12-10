@@ -14,6 +14,7 @@ import tts
 from hotkey import HotkeyManager
 from listener import MicListener
 from llm import VoiceAssistantLLM
+import stt
 import stt_local
 from stt import transcribe_audio
 
@@ -29,6 +30,7 @@ class AssistantWorker(QObject):
         self.llm = VoiceAssistantLLM()
         self.llm.on_tool = lambda n, a, r: self.message.emit("tool", f"{n}: {r}")
         stt_local.on_loading = lambda: self._set_state("thinking", "Loading local model…")
+        stt.on_info = lambda msg: self.message.emit("system", msg)
         self.listener = MicListener(self._on_utterance, self.level.emit, self._on_event)
         self.hotkey = HotkeyManager(self._hotkey_down, self._hotkey_up)
         self._q: "queue.Queue" = queue.Queue()
