@@ -1,0 +1,19 @@
+# Core
+google-genai>=1.0.0
+edge-tts>=6.1.0
+aiohttp>=3.9.0
+python-dotenv>=1.0.0
+
+# Audio
+sounddevice>=0.4.6
+numpy>=1.24.0
+
+# Local speech-to-text (CPU only). >=1.1.0 is required for the large-v3-turbo model.
+faster-whisper>=1.1.0
+
+# GUI + tray + global hotkey
+PySide6>=6.6
+pynput>=1.7.6
+
+# Accurate Windows volume control (nircmd / media keys are used as fallbacks)
+pycaw>=20240210; sys_platform == "win32"
